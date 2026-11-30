@@ -204,7 +204,7 @@ def main():
             for artifact in page.get('artifacts', []):
                 name = artifact['name']
                 if name in exact or name in {'lms-course-152', 'lms-course-231', 'lms-course-354',
-                                            'lms-course-937', 'lms-course-940', 'lms-course-943'}:
+                                            'lms-course-937', 'lms-course-940', 'lms-course-943'} or name in {'lms-course-' + m['course'] for m in removed_materials}:
                     if str(artifact.get('workflow_run', {}).get('id')) == os.environ.get('GITHUB_RUN_ID'):
                         continue
                     command('gh', 'api', '--method', 'DELETE',

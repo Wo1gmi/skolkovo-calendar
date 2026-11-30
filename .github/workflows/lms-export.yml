@@ -1,10 +1,5 @@
 name: Export LMS materials
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'lms_export/**'
-      - '.github/workflows/lms-export.yml'
   workflow_dispatch:
     inputs:
       course_ids:
@@ -63,7 +58,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r lms_export/requirements.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
       - run: python -u lms_export/export.py
+        # PDF text is checked against the personal-material exclusions before upload.
         env:
           SKOLKOVO_EMAIL: ${{ secrets.SKOLKOVO_EMAIL }}
           SKOLKOVO_PASSWORD: ${{ secrets.SKOLKOVO_PASSWORD }}

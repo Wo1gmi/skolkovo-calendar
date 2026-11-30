@@ -11,7 +11,7 @@ import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from material_exclusions import is_excluded
+from material_exclusions import is_excluded, inspect_content
 
 BASE = "https://l.skolkovo.ru"
 ROOT = Path(__file__).resolve().parent / "materials"
@@ -115,6 +115,10 @@ def export(client, course_ids):
                                 temp.replace(target)
                             finally:
                                 temp.unlink(missing_ok=True)
+                            personal_name_found, _ = inspect_content(target)
+                            if personal_name_found:
+                                target.unlink()
+                                continue
                             records.append({"url": link, "file": target.name, "bytes": size})
                     except Exception:
                         failures += 1
