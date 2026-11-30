@@ -3,14 +3,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Библиотека учебных материалов</title>
+<script>
+try{const theme=localStorage.getItem('lms-theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch{}
+</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f7f8fb,#15181e);--fg:light-dark(#182333,#eef2f8);--muted:light-dark(#526174,#abb7c8);--line:light-dark(#d5dce6,#374151);--link:light-dark(#174eae,#9cc2ff);--surface:light-dark(#fff,#202631)}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+.theme-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 24px}.theme-picker button{font:inherit;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);cursor:pointer}.theme-picker button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 22px 80px}h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:12px 0}h2{font-size:26px;margin-top:44px}h3{font-size:19px;margin:0}a{color:var(--link);overflow-wrap:anywhere}p{max-width:800px}.muted{color:var(--muted)}nav{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}nav a,.download{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none}input{width:100%;padding:12px;font:inherit;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px}details.course{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;padding:12px 0;font-weight:600;overflow-wrap:anywhere}summary span{color:var(--muted);font-weight:400}.file{padding:18px 0;border-top:1px solid var(--line)}.file-name{font-weight:500;overflow-wrap:anywhere}.meta{font-size:14px;color:var(--muted)}.previews{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}figure{margin:0}figure button{border:0;padding:0;background:transparent;cursor:zoom-in}figure img{display:block;width:100px;height:140px;object-fit:contain;object-position:top;background:var(--surface)}figcaption{font-size:13px;color:var(--muted)}.files{padding-left:22px;border-left:1px solid var(--line)}dialog{max-width:95vw;max-height:95vh;background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:16px}dialog img{max-width:100%;max-height:75vh;display:block;margin:auto}dialog button{font:inherit;padding:8px 16px;cursor:pointer;margin-bottom:12px}dialog::backdrop{background:#0009}.warning{color:light-dark(#8a3600,#ffc28a)}[hidden]{display:none!important}@media(max-width:500px){main{padding:20px 14px}.files{padding-left:12px}.previews{gap:8px}figure img{width:82px;height:116px}}
 </style>
 <main>
 <div class="muted">Учебная библиотека · 2024–2026</div>
 <h1>Материалы по предметам</h1>
-<p>Оригиналы, архивы и превью первых трёх страниц PDF. Откройте предмет и нажмите на миниатюру, чтобы рассмотреть страницу.</p>
+<div class="theme-picker" role="group" aria-label="Тема страницы"><span>Тема</span><button type="button" data-theme-choice="light" aria-pressed="false">Светлая</button><button type="button" data-theme-choice="dark" aria-pressed="false">Тёмная</button></div>
+<p>Отдельные файлы и превью первых трёх страниц PDF. Откройте предмет и нажмите на миниатюру, чтобы рассмотреть страницу.</p>
 <p id="status" class="muted"></p>
 <p class="muted">Независимый каталог выгруженных материалов; не официальный сайт СКОЛКОВО. В выгрузке есть пропуски, отмеченные у предметов. Отсутствие предмета или файла не означает, что его нет в LMS.</p>
 <nav aria-label="Годы"><a href="#year-2024">2024</a><a href="#year-2025">2025</a><a href="#year-2026">2026</a><a href="CONTENTS.md">Оглавление</a></nav>
@@ -24,6 +31,10 @@
 const courses=JSON.parse(document.getElementById('catalog').textContent);
 const library=document.getElementById('library');
 const modal=document.getElementById('preview');
+const themeButtons=document.querySelectorAll('[data-theme-choice]');
+function setTheme(theme,remember=false){document.documentElement.dataset.theme=theme;themeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.themeChoice===theme)));if(remember){try{localStorage.setItem('lms-theme',theme)}catch{}}}
+setTheme(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+themeButtons.forEach(button=>button.addEventListener('click',()=>setTheme(button.dataset.themeChoice,true)));
 const total=courses.reduce((n,c)=>n+c.files.length,0);
 document.getElementById('status').textContent=courses.length+' предметов · '+total+' файлов · оригиналы в GitHub Releases';
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
@@ -31,10 +42,8 @@ const rows=[];
 ['2024','2025','2026'].forEach(year=>{
  const section=node('section');section.id='year-'+year;
  section.append(node('h2',year));
- const zip=node('a','Скачать весь '+year+' год','download');zip.href='https://github.com/Wo1gmi/skolkovo-calendar/releases/download/materials-'+year+'/materials-'+year+'.zip';section.append(zip);
  courses.filter(c=>c.year===year).forEach(c=>{
   const detail=node('details',null,'course');const summary=node('summary',c.title+' ');summary.append(node('span','· '+c.files.length+' файлов'));detail.append(summary);
-  const archive=node('a','Скачать архив предмета','download');archive.href=c.archive;detail.append(archive);
   if(c.errors)detail.append(node('p','Ошибок в исходной выгрузке: '+c.errors+'. Сохранены доступные файлы.','warning'));
   const files=node('div',null,'files');const items=[];
   c.files.forEach(f=>{
