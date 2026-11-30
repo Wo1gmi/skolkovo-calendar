@@ -11,7 +11,7 @@ import subprocess
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
-from material_exclusions import is_excluded, EXCLUDED_RELEASE_ASSETS
+from material_exclusions import is_excluded, inspect_content, EXCLUDED_RELEASE_ASSETS
 
 
 def command(*args):
@@ -43,6 +43,9 @@ def main():
     tasks = []
     file_count = 0
     excluded_assets = set(EXCLUDED_RELEASE_ASSETS)
+    inspection_cache = {}
+    inspection_issues = []
+    removed_materials = []
     if not shutil.which('pdftoppm'):
         raise RuntimeError('PDF renderer pdftoppm is required')
     for folder in sorted(args.materials.iterdir()):
@@ -60,12 +63,26 @@ def main():
         retained = []
         for record in records:
             name = record.get('file', '')
-            if is_excluded(name):
-                source = folder / name
-                if source.is_file() and source.parent == folder:
-                    excluded_assets.add((year, sha(source) + source.suffix.lower()))
-                    source.unlink()
+            if not name:
+                retained.append(record)
                 continue
+            source = folder / name
+            if not source.is_file() or source.parent != folder:
+                raise RuntimeError('Missing source file')
+            digest = sha(source)
+            matched = is_excluded(name)
+            issue = None
+            if not matched:
+                if digest not in inspection_cache:
+                    inspection_cache[digest] = inspect_content(source)
+                matched, issue = inspection_cache[digest]
+            if matched:
+                excluded_assets.add((year, digest + source.suffix.lower()))
+                removed_materials.append({'course': course_id, 'file': name})
+                source.unlink()
+                continue
+            if issue:
+                inspection_issues.append({'course': course_id, 'file': name, 'reason': issue})
             retained.append(record)
         records = retained
         (folder / 'manifest.json').write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -126,6 +143,9 @@ def main():
     if not courses or not file_count:
         raise RuntimeError('No material files found')
     (args.output / 'catalog.json').write_text(json.dumps(courses, ensure_ascii=False), encoding='utf-8')
+    (args.output / 'inspection-issues.json').write_text(json.dumps(inspection_issues, ensure_ascii=False, indent=2), encoding='utf-8')
+    print('Content inspection issues:', json.dumps(inspection_issues, ensure_ascii=False))
+    print('Excluded materials:', json.dumps(removed_materials, ensure_ascii=False))
     template = Path(__file__).with_name('lms_library.html').read_text(encoding='utf-8')
     template = template.replace('CATALOG_JSON', json.dumps(courses, ensure_ascii=False).replace('<', '\\u003c'))
     (args.output / 'index.html').write_text(template, encoding='utf-8')
@@ -183,7 +203,8 @@ def main():
         for page in pages:
             for artifact in page.get('artifacts', []):
                 name = artifact['name']
-                if name in exact or name in {'lms-course-152', 'lms-course-940'}:
+                if name in exact or name in {'lms-course-152', 'lms-course-231', 'lms-course-354',
+                                            'lms-course-937', 'lms-course-940', 'lms-course-943'}:
                     if str(artifact.get('workflow_run', {}).get('id')) == os.environ.get('GITHUB_RUN_ID'):
                         continue
                     command('gh', 'api', '--method', 'DELETE',
