@@ -1,0 +1,65 @@
+name: Publish public LMS library
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/publish_lms_library.py'
+      - 'scripts/lms_library.html'
+      - '.github/workflows/publish-library.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: publish-lms-library
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        id: source-artifact
+        continue-on-error: true
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46029189296
+          name: lms-materials-with-contents
+          path: library-input
+      - name: Restore originals from permanent releases after artifact expiry
+        if: steps.source-artifact.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p library-input release-cache
+          for year in 2024 2025 2026; do
+            gh release download "materials-$year" --pattern "materials-$year.zip" --dir release-cache
+            unzip -q -o "release-cache/materials-$year.zip" -d library-input
+          done
+      - run: python -u scripts/publish_lms_library.py --publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-library-site
+          path: library-site/
+          retention-days: 7
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: library-site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

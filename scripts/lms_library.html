@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Библиотека учебных материалов</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f8fb,#15181e);--fg:light-dark(#182333,#eef2f8);--muted:light-dark(#526174,#abb7c8);--line:light-dark(#d5dce6,#374151);--link:light-dark(#174eae,#9cc2ff);--surface:light-dark(#fff,#202631)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 22px 80px}h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:12px 0}h2{font-size:26px;margin-top:44px}h3{font-size:19px;margin:0}a{color:var(--link);overflow-wrap:anywhere}p{max-width:800px}.muted{color:var(--muted)}nav{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}nav a,.download{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none}input{width:100%;padding:12px;font:inherit;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px}details.course{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;padding:12px 0;font-weight:600;overflow-wrap:anywhere}summary span{color:var(--muted);font-weight:400}.file{padding:18px 0;border-top:1px solid var(--line)}.file-name{font-weight:500;overflow-wrap:anywhere}.meta{font-size:14px;color:var(--muted)}.previews{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}figure{margin:0}figure button{border:0;padding:0;background:transparent;cursor:zoom-in}figure img{display:block;width:100px;height:140px;object-fit:contain;object-position:top;background:var(--surface)}figcaption{font-size:13px;color:var(--muted)}.files{padding-left:22px;border-left:1px solid var(--line)}dialog{max-width:95vw;max-height:95vh;background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:16px}dialog img{max-width:100%;max-height:75vh;display:block;margin:auto}dialog button{font:inherit;padding:8px 16px;cursor:pointer;margin-bottom:12px}dialog::backdrop{background:#0009}.warning{color:light-dark(#8a3600,#ffc28a)}[hidden]{display:none!important}@media(max-width:500px){main{padding:20px 14px}.files{padding-left:12px}.previews{gap:8px}figure img{width:82px;height:116px}}
+</style>
+<main>
+<div class="muted">Учебная библиотека · 2024–2026</div>
+<h1>Материалы по предметам</h1>
+<p>Оригиналы, архивы и превью первых трёх страниц PDF. Откройте предмет и нажмите на миниатюру, чтобы рассмотреть страницу.</p>
+<p id="status" class="muted"></p>
+<p class="muted">Независимый каталог выгруженных материалов; не официальный сайт СКОЛКОВО. В выгрузке есть пропуски, отмеченные у предметов. Отсутствие предмета или файла не означает, что его нет в LMS.</p>
+<nav aria-label="Годы"><a href="#year-2024">2024</a><a href="#year-2025">2025</a><a href="#year-2026">2026</a><a href="CONTENTS.md">Оглавление</a></nav>
+<label for="search">Найти предмет или файл</label>
+<input id="search" type="search" placeholder="Название предмета, автора или материала">
+<div id="library"></div>
+</main>
+<dialog id="preview"><button id="close" type="button">Закрыть</button><img id="large" alt=""><div id="caption" class="meta"></div></dialog>
+<script id="catalog" type="application/json">CATALOG_JSON</script>
+<script>
+const courses=JSON.parse(document.getElementById('catalog').textContent);
+const library=document.getElementById('library');
+const modal=document.getElementById('preview');
+const total=courses.reduce((n,c)=>n+c.files.length,0);
+document.getElementById('status').textContent=courses.length+' предметов · '+total+' файлов · оригиналы в GitHub Releases';
+function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+const rows=[];
+['2024','2025','2026'].forEach(year=>{
+ const section=node('section');section.id='year-'+year;
+ section.append(node('h2',year));
+ const zip=node('a','Скачать весь '+year+' год','download');zip.href='https://github.com/Wo1gmi/skolkovo-calendar/releases/download/materials-'+year+'/materials-'+year+'.zip';section.append(zip);
+ courses.filter(c=>c.year===year).forEach(c=>{
+  const detail=node('details',null,'course');const summary=node('summary',c.title+' ');summary.append(node('span','· '+c.files.length+' файлов'));detail.append(summary);
+  const archive=node('a','Скачать архив предмета','download');archive.href=c.archive;detail.append(archive);
+  if(c.errors)detail.append(node('p','Ошибок в исходной выгрузке: '+c.errors+'. Сохранены доступные файлы.','warning'));
+  const files=node('div',null,'files');const items=[];
+  c.files.forEach(f=>{
+   const row=node('article',null,'file');row.append(node('div',f.name,'file-name'));
+   row.append(node('div',(f.bytes/1024/1024).toFixed(2)+' МБ','meta'));
+   const link=node('a','Скачать оригинал');link.href=f.url;row.append(link);
+   if(f.previews.length){const strip=node('div',null,'previews');f.previews.forEach((src,i)=>{
+    const figure=node('figure');const button=node('button');button.type='button';button.setAttribute('aria-label','Увеличить страницу '+(i+1)+' файла '+f.name);
+    const image=node('img');image.src=src;image.alt='Страница '+(i+1);image.loading='lazy';button.append(image);
+    button.addEventListener('click',()=>{document.getElementById('large').src=src;document.getElementById('large').alt=f.name+' · страница '+(i+1);document.getElementById('caption').textContent=f.name+' · страница '+(i+1);modal.showModal()});
+    figure.append(button,node('figcaption','Страница '+(i+1)));strip.append(figure)
+   });row.append(strip)}else if(f.name.toLowerCase().endsWith('.pdf'))row.append(node('p','Превью недоступно; можно скачать оригинал.','meta'));
+   files.append(row);items.push({row,text:f.name.toLowerCase()});
+  });detail.append(files);section.append(detail);rows.push({detail,items,text:c.title.toLowerCase(),section});
+ });library.append(section);
+});
+document.getElementById('close').addEventListener('click',()=>modal.close());
+modal.addEventListener('click',e=>{if(e.target===modal)modal.close()});
+document.getElementById('search').addEventListener('input',e=>{
+ const query=e.target.value.trim().toLowerCase();rows.forEach(c=>{const all=c.text.includes(query);let visible=0;c.items.forEach(f=>{f.row.hidden=!!query&&!all&&!f.text.includes(query);if(!f.row.hidden)visible++});c.detail.hidden=!visible;if(query&&visible)c.detail.open=true});
+});
+</script>
+</html>

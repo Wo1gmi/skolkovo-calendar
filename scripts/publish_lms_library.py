@@ -1,0 +1,156 @@
+"""Build a static catalog; publish large originals as GitHub release assets."""
+import argparse
+import concurrent.futures
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+from urllib.parse import quote
+
+
+def command(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+def sha(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--materials', type=Path, default=Path('library-input'))
+    parser.add_argument('--output', type=Path, default=Path('library-site'))
+    parser.add_argument('--assets', type=Path, default=Path('library-assets'))
+    parser.add_argument('--publish', action='store_true')
+    args = parser.parse_args()
+    repo = os.environ.get('GITHUB_REPOSITORY', 'Wo1gmi/skolkovo-calendar')
+    args.output.mkdir(parents=True, exist_ok=True)
+    previews = args.output / 'previews'
+    previews.mkdir(exist_ok=True)
+    courses = []
+    by_year = {}
+    tasks = []
+    file_count = 0
+    for folder in sorted(args.materials.iterdir()):
+        if not folder.is_dir() or not (folder / 'manifest.json').exists():
+            continue
+        course_id, title = folder.name.split(' - ', 1)
+        year_match = re.search(r'20(?:24|25|26)', title)
+        if not year_match:
+            raise RuntimeError('Course has no supported year: ' + course_id)
+        year = year_match[0]
+        asset_dir = args.assets / year
+        asset_dir.mkdir(parents=True, exist_ok=True)
+        base = 'https://github.com/' + repo + '/releases/download/materials-' + year + '/'
+        records = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+        course = {'id': course_id, 'title': title, 'year': year, 'files': [],
+                  'errors': sum('error' in record for record in records)}
+        for record in records:
+            if 'file' not in record:
+                continue
+            source = folder / record['file']
+            if not source.is_file() or source.parent != folder:
+                raise RuntimeError('Missing source file')
+            digest = sha(source)
+            asset_name = digest + source.suffix.lower()
+            target = asset_dir / asset_name
+            if not target.exists():
+                shutil.copyfile(source, target)
+            item = {'name': re.sub(r'^[a-f0-9]{12} - ', '', source.name),
+                    'bytes': source.stat().st_size, 'url': base + asset_name,
+                    'previews': []}
+            if source.suffix.lower() == '.pdf':
+                tasks.append((source, digest, item))
+            course['files'].append(item)
+            file_count += 1
+        archive_name = 'course-' + course_id + '.zip'
+        with zipfile.ZipFile(asset_dir / archive_name, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            for record in records:
+                if 'file' in record:
+                    archive.write(folder / record['file'], arcname=record['file'])
+            archive.write(folder / 'manifest.json', arcname='manifest.json')
+        course['archive'] = base + archive_name
+        courses.append(course)
+        by_year.setdefault(year, []).append(course)
+
+    def render(task):
+        source, digest, item = task
+        try:
+            # Dedicated first pages, outside HTML: pages load only when needed.
+            subprocess.run(['pdftoppm', '-f', '1', '-l', '3', '-scale-to', '560',
+                            '-jpeg', '-jpegopt', 'quality=55', str(source), str(previews / digest)],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+            item['previews'] = [p.relative_to(args.output).as_posix()
+                                for p in sorted(previews.glob(digest + '-*.jpg'))]
+        except (subprocess.SubprocessError, OSError):
+            item['preview_error'] = True
+
+    # Render once per content hash; duplicates share images and release originals.
+    unique = {}
+    for task in tasks:
+        unique.setdefault(task[1], task)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(render, unique.values()))
+    for _, digest, item in tasks:
+        reference = unique[digest][2]
+        item['previews'] = reference['previews']
+        if reference.get('preview_error'):
+            item['preview_error'] = True
+    if not courses or not file_count:
+        raise RuntimeError('No material files found')
+    (args.output / 'catalog.json').write_text(json.dumps(courses, ensure_ascii=False), encoding='utf-8')
+    template = Path(__file__).with_name('lms_library.html').read_text(encoding='utf-8')
+    template = template.replace('CATALOG_JSON', json.dumps(courses, ensure_ascii=False).replace('<', '\\u003c'))
+    (args.output / 'index.html').write_text(template, encoding='utf-8')
+    (args.output / '.nojekyll').touch()
+    with (args.output / 'CONTENTS.md').open('w', encoding='utf-8') as stream:
+        stream.write('# Материалы LMS\n\n')
+        for course in courses:
+            stream.write('## ' + course['title'] + '\n\n')
+            for item in course['files']:
+                stream.write('- [' + item['name'].replace('[', '(').replace(']', ')') + '](' + item['url'] + ')\n')
+            stream.write('\n')
+    for year, year_courses in by_year.items():
+        asset_dir = args.assets / year
+        with zipfile.ZipFile(asset_dir / ('materials-' + year + '.zip'), 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            for course in year_courses:
+                folder = args.materials / (course['id'] + ' - ' + course['title'])
+                records = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+                for record in records:
+                    if 'file' in record:
+                        archive.write(folder / record['file'], arcname=folder.name + '/' + record['file'])
+                archive.write(folder / 'manifest.json', arcname=folder.name + '/manifest.json')
+        shutil.copyfile(args.output / 'CONTENTS.md', asset_dir / 'CONTENTS.md')
+        if args.publish:
+            tag = 'materials-' + year
+            view = subprocess.run(['gh', 'release', 'view', tag, '--repo', repo], capture_output=True)
+            if view.returncode:
+                command('gh', 'release', 'create', tag, '--repo', repo,
+                        '--target', os.environ.get('GITHUB_SHA', 'main'), '--title', 'Материалы ' + year,
+                        '--notes', 'Учебные материалы по предметам. ZIP по году и по предметам; отдельные оригиналы. Каталог: https://wo1gmi.github.io/skolkovo-calendar/ . Выгрузка частичная: список ошибок в manifest.json архивов предметов.')
+            # Upload in batches to keep command lengths bounded. Existing names are updated.
+            assets = sorted(asset_dir.iterdir())
+            for start in range(0, len(assets), 20):
+                command('gh', 'release', 'upload', tag, '--repo', repo, '--clobber',
+                        *(str(path) for path in assets[start:start + 20]))
+            remote = json.loads(command('gh', 'release', 'view', tag, '--repo', repo, '--json', 'assets'))
+            remote_names = {a['name'] for a in remote['assets']}
+            if not {p.name for p in assets} <= remote_names:
+                raise RuntimeError('Release asset verification failed')
+    preview_count = len(list(previews.glob('*.jpg')))
+    print(json.dumps({'courses': len(courses), 'files': file_count, 'preview_images': preview_count,
+                      'site_bytes': sum(p.stat().st_size for p in args.output.rglob('*') if p.is_file()),
+                      'years': sorted(by_year)}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()
