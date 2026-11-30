@@ -40,6 +40,8 @@ def main():
     by_year = {}
     tasks = []
     file_count = 0
+    if not shutil.which('pdftoppm'):
+        raise RuntimeError('PDF renderer pdftoppm is required')
     for folder in sorted(args.materials.iterdir()):
         if not folder.is_dir() or not (folder / 'manifest.json').exists():
             continue
@@ -139,9 +141,12 @@ def main():
                         '--notes', 'Учебные материалы по предметам. ZIP по году и по предметам; отдельные оригиналы. Каталог: https://wo1gmi.github.io/skolkovo-calendar/ . Выгрузка частичная: список ошибок в manifest.json архивов предметов.')
             # Upload in batches to keep command lengths bounded. Existing names are updated.
             assets = sorted(asset_dir.iterdir())
-            for start in range(0, len(assets), 20):
+            existing_release = json.loads(command('gh', 'api', 'repos/' + repo + '/releases/tags/' + tag))
+            existing = {a['name']: a.get('digest') for a in existing_release['assets']}
+            changed = [p for p in assets if existing.get(p.name) != 'sha256:' + sha(p)]
+            for start in range(0, len(changed), 20):
                 command('gh', 'release', 'upload', tag, '--repo', repo, '--clobber',
-                        *(str(path) for path in assets[start:start + 20]))
+                        *(str(path) for path in changed[start:start + 20]))
             remote = json.loads(command('gh', 'release', 'view', tag, '--repo', repo, '--json', 'assets'))
             remote_names = {a['name'] for a in remote['assets']}
             if not {p.name for p in assets} <= remote_names:
