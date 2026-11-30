@@ -5,11 +5,13 @@ on:
     paths:
       - 'scripts/publish_lms_library.py'
       - 'scripts/lms_library.html'
+      - 'scripts/course_descriptions.json'
+      - 'scripts/material_exclusions.py'
       - '.github/workflows/publish-library.yml'
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
+  actions: write
   pages: write
   id-token: write
 concurrency:

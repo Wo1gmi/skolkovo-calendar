@@ -10,6 +10,9 @@ from urllib.parse import urljoin, urlsplit, unquote, parse_qs
 import requests
 from bs4 import BeautifulSoup
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from material_exclusions import is_excluded
+
 BASE = "https://l.skolkovo.ru"
 ROOT = Path(__file__).resolve().parent / "materials"
 
@@ -89,6 +92,8 @@ def export(client, course_ids):
                 if parsed.scheme != "https" or parsed.netloc != "l.skolkovo.ru":
                     continue
                 if "/pluginfile.php/" in parsed.path:
+                    if is_excluded(unquote(parsed.path.rsplit('/', 1)[-1])):
+                        continue
                     if link in files:
                         continue
                     files.add(link)

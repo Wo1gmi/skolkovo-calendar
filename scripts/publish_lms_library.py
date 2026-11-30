@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
+from material_exclusions import is_excluded, EXCLUDED_RELEASE_ASSETS
 
 
 def command(*args):
@@ -37,9 +38,11 @@ def main():
     previews = args.output / 'previews'
     previews.mkdir(exist_ok=True)
     courses = []
+    descriptions = json.loads(Path(__file__).with_name('course_descriptions.json').read_text(encoding='utf-8'))
     by_year = {}
     tasks = []
     file_count = 0
+    excluded_assets = set(EXCLUDED_RELEASE_ASSETS)
     if not shutil.which('pdftoppm'):
         raise RuntimeError('PDF renderer pdftoppm is required')
     for folder in sorted(args.materials.iterdir()):
@@ -54,8 +57,21 @@ def main():
         asset_dir.mkdir(parents=True, exist_ok=True)
         base = 'https://github.com/' + repo + '/releases/download/materials-' + year + '/'
         records = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+        retained = []
+        for record in records:
+            name = record.get('file', '')
+            if is_excluded(name):
+                source = folder / name
+                if source.is_file() and source.parent == folder:
+                    excluded_assets.add((year, sha(source) + source.suffix.lower()))
+                    source.unlink()
+                continue
+            retained.append(record)
+        records = retained
+        (folder / 'manifest.json').write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding='utf-8')
         course = {'id': course_id, 'title': title, 'year': year, 'files': [],
                   'errors': sum('error' in record for record in records)}
+        course['description'] = descriptions.get(course_id)
         for record in records:
             if 'file' not in record:
                 continue
@@ -88,7 +104,7 @@ def main():
         source, digest, item = task
         try:
             # Dedicated first pages, outside HTML: pages load only when needed.
-            subprocess.run(['pdftoppm', '-f', '1', '-l', '3', '-scale-to', '560',
+            subprocess.run(['pdftoppm', '-f', '1', '-l', '6', '-scale-to', '560',
                             '-jpeg', '-jpegopt', 'quality=55', str(source), str(previews / digest)],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
             item['previews'] = [p.relative_to(args.output).as_posix()
@@ -151,6 +167,29 @@ def main():
             remote_names = {a['name'] for a in remote['assets']}
             if not {p.name for p in assets} <= remote_names:
                 raise RuntimeError('Release asset verification failed')
+    if args.publish:
+        for year, name in sorted(excluded_assets):
+            release = json.loads(command('gh', 'api', 'repos/' + repo + '/releases/tags/materials-' + year))
+            if any(asset['name'] == name for asset in release['assets']):
+                command('gh', 'release', 'delete-asset', 'materials-' + year,
+                        name, '--repo', repo, '--yes')
+        # Old artifacts contain either originals, old manifests, or page previews.
+        # Remove historical exports after the clean permanent releases are ready.
+        pages = json.loads(command('gh', 'api', '--paginate', '--slurp',
+                                   'repos/' + repo + '/actions/artifacts?per_page=100'))
+        exact = {'lms-materials', 'lms-materials-with-contents', 'lms-contents',
+                 'public-library-site', 'github-pages'}
+        removed = 0
+        for page in pages:
+            for artifact in page.get('artifacts', []):
+                name = artifact['name']
+                if name in exact or name in {'lms-course-152', 'lms-course-940'}:
+                    if str(artifact.get('workflow_run', {}).get('id')) == os.environ.get('GITHUB_RUN_ID'):
+                        continue
+                    command('gh', 'api', '--method', 'DELETE',
+                            'repos/' + repo + '/actions/artifacts/' + str(artifact['id']))
+                    removed += 1
+        print('Historical export artifacts removed:', removed)
     preview_count = len(list(previews.glob('*.jpg')))
     print(json.dumps({'courses': len(courses), 'files': file_count, 'preview_images': preview_count,
                       'site_bytes': sum(p.stat().st_size for p in args.output.rglob('*') if p.is_file()),
