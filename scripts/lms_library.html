@@ -14,12 +14,18 @@ try{const theme=localStorage.getItem('lms-theme');if(theme==='light'||theme==='d
 .course-description{max-width:850px;margin:0 0 24px}.course-description p{margin:8px 0 14px}.description-sources{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
 .previews{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));max-width:324px;gap:12px}.previews figure{min-width:0}.previews img{max-width:100%}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 22px 80px}h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:12px 0}h2{font-size:26px;margin-top:44px}h3{font-size:19px;margin:0}a{color:var(--link);overflow-wrap:anywhere}p{max-width:800px}.muted{color:var(--muted)}nav{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}nav a,.download{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none}input{width:100%;padding:12px;font:inherit;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:8px}details.course{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;padding:12px 0;font-weight:600;overflow-wrap:anywhere}summary span{color:var(--muted);font-weight:400}.file{padding:18px 0;border-top:1px solid var(--line)}.file-name{font-weight:500;overflow-wrap:anywhere}.meta{font-size:14px;color:var(--muted)}.previews{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}figure{margin:0}figure button{border:0;padding:0;background:transparent;cursor:zoom-in}figure img{display:block;width:100px;height:140px;object-fit:contain;object-position:top;background:var(--surface)}figcaption{font-size:13px;color:var(--muted)}.files{padding-left:22px;border-left:1px solid var(--line)}dialog{max-width:95vw;max-height:95vh;background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:16px}dialog img{max-width:100%;max-height:75vh;display:block;margin:auto}dialog button{font:inherit;padding:8px 16px;cursor:pointer;margin-bottom:12px}dialog::backdrop{background:#0009}.warning{color:light-dark(#8a3600,#ffc28a)}[hidden]{display:none!important}@media(max-width:500px){main{padding:20px 14px}.files{padding-left:12px}.previews{gap:8px}figure img{width:82px;height:116px}}
+
+body.reading main{width:50%;max-width:none;margin:0;padding:24px clamp(14px,2.5vw,36px) 80px;container-type:inline-size}
+.reader{position:fixed;inset:0 0 0 50%;background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:10}
+.reader-head{padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--line)}.reader-head h2{font-size:17px;margin:0 0 12px;overflow-wrap:anywhere}.reader-tools{display:flex;align-items:center;justify-content:space-between;gap:12px}.reader button,.file-name{font:inherit;color:var(--link);cursor:pointer}.reader button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px}.file-name{display:block;text-align:left;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px}.reader-body{overflow:auto;flex:1;min-height:0;padding:16px;overscroll-behavior:contain}.reader-body img{display:block;width:100%;height:auto;background:white;margin:0 auto 14px;max-width:1400px}.reader-body pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 monospace}.file.selected{border-left:3px solid var(--link);padding-left:12px}
+@container(max-width:600px){h1{font-size:30px}.files{padding-left:12px}h2{font-size:23px}.course-description{font-size:15px}}
+@media(max-width:700px){body.reading main{width:100%}.reader{inset:0}.reader-head{padding:12px}.reader-body{padding:8px}}
 </style>
 <main>
 <div class="muted">Учебная библиотека · 2024–2026</div>
 <h1>Материалы по предметам</h1>
 <div class="theme-picker" role="group" aria-label="Тема страницы"><span>Тема</span><button type="button" data-theme-choice="light" aria-pressed="false">Светлая</button><button type="button" data-theme-choice="dark" aria-pressed="false">Тёмная</button></div>
-<p>Отдельные файлы и превью первых шести страниц PDF. Откройте предмет и нажмите на миниатюру, чтобы рассмотреть страницу.</p>
+<p>Отдельные файлы и превью первых шести страниц PDF. Нажмите на название материала или миниатюру, чтобы читать документ целиком в боковой панели.</p>
 <p id="status" class="muted"></p>
 <p class="muted">Независимый каталог выгруженных материалов; не официальный сайт СКОЛКОВО. В выгрузке есть пропуски, отмеченные у предметов. Отсутствие предмета или файла не означает, что его нет в LMS.</p>
 <nav aria-label="Годы"><a href="#year-2024">2024</a><a href="#year-2025">2025</a><a href="#year-2026">2026</a><a href="CONTENTS.md">Оглавление</a></nav>
@@ -27,6 +33,7 @@ try{const theme=localStorage.getItem('lms-theme');if(theme==='light'||theme==='d
 <input id="search" type="search" placeholder="Название предмета, автора или материала">
 <div id="library"></div>
 </main>
+<aside id="reader" class="reader" hidden aria-label="Просмотр материала"><header class="reader-head"><h2 id="reader-title" tabindex="-1"></h2><div class="reader-tools"><a id="reader-download">Скачать оригинал</a><button id="reader-close" type="button">Закрыть просмотр</button></div></header><div id="reader-body" class="reader-body" aria-live="polite"></div></aside>
 <dialog id="preview"><button id="close" type="button">Закрыть</button><img id="large" alt=""><div id="caption" class="meta"></div></dialog>
 <script id="catalog" type="application/json">CATALOG_JSON</script>
 <script>
@@ -40,6 +47,24 @@ themeButtons.forEach(button=>button.addEventListener('click',()=>setTheme(button
 const total=courses.reduce((n,c)=>n+c.files.length,0);
 document.getElementById('status').textContent=courses.length+' предметов · '+total+' файлов · оригиналы в GitHub Releases';
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+const reader=document.getElementById('reader'),readerBody=document.getElementById('reader-body');
+let selectedRow=null,returnFocus=null,loadController=null;
+function closeReader(){loadController?.abort();reader.hidden=true;document.body.classList.remove('reading');readerBody.replaceChildren();selectedRow?.classList.remove('selected');returnFocus?.focus()}
+async function openReader(f,row,page=0){
+ loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
+ returnFocus=document.activeElement;selectedRow?.classList.remove('selected');selectedRow=row;row.classList.add('selected');
+ reader.hidden=false;document.body.classList.add('reading');document.getElementById('reader-title').textContent=f.name;
+ document.getElementById('reader-download').href=f.url;readerBody.replaceChildren(node('p','Загружаем материал…','muted'));document.getElementById('reader-title').focus();
+ try{
+  if(!f.reader)throw new Error('Для этого формата просмотр пока недоступен. Откройте оригинал по ссылке выше.');
+  const response=await fetch(f.reader,{signal});if(!response.ok)throw new Error('Не удалось загрузить материал. Попробуйте открыть его ещё раз.');
+  const doc=await response.json();if(signal.aborted)return;readerBody.replaceChildren();readerBody.scrollTop=0;
+  if(doc.pages){doc.pages.forEach((src,i)=>{const image=node('img');image.src=src;image.alt=f.name+' · страница '+(i+1);image.loading='lazy';image.decoding='async';if(doc.sizes?.[i]){image.width=doc.sizes[i][0];image.height=doc.sizes[i][1]}readerBody.append(image)});if(page)readerBody.children[page]?.scrollIntoView({block:'start'});}
+  else readerBody.append(node('pre',doc.text));
+ }catch(error){if(error.name!=='AbortError')readerBody.replaceChildren(node('p',error.message,'warning'))}
+}
+document.getElementById('reader-close').addEventListener('click',closeReader);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!reader.hidden)closeReader()});
 const rows=[];
 ['2024','2025','2026'].forEach(year=>{
  const section=node('section');section.id='year-'+year;
@@ -57,13 +82,13 @@ const rows=[];
   if(c.errors)detail.append(node('p','Ошибок в исходной выгрузке: '+c.errors+'. Сохранены доступные файлы.','warning'));
   const files=node('div',null,'files');const items=[];
   c.files.forEach(f=>{
-   const row=node('article',null,'file');row.append(node('div',f.name,'file-name'));
+   const row=node('article',null,'file');const title=node('button',f.name,'file-name');title.type='button';title.addEventListener('click',()=>openReader(f,row));row.append(title);
    row.append(node('div',(f.bytes/1024/1024).toFixed(2)+' МБ','meta'));
    const link=node('a','Скачать оригинал');link.href=f.url;row.append(link);
    if(f.previews.length){const strip=node('div',null,'previews');f.previews.forEach((src,i)=>{
-    const figure=node('figure');const button=node('button');button.type='button';button.setAttribute('aria-label','Увеличить страницу '+(i+1)+' файла '+f.name);
+    const figure=node('figure');const button=node('button');button.type='button';button.setAttribute('aria-label','Открыть материал со страницы '+(i+1)+' файла '+f.name);
     const image=node('img');image.src=src;image.alt='Страница '+(i+1);image.loading='lazy';button.append(image);
-    button.addEventListener('click',()=>{document.getElementById('large').src=src;document.getElementById('large').alt=f.name+' · страница '+(i+1);document.getElementById('caption').textContent=f.name+' · страница '+(i+1);modal.showModal()});
+    button.addEventListener('click',()=>openReader(f,row,i));
     figure.append(button);strip.append(figure)
    });row.append(strip)}else if(f.name.toLowerCase().endsWith('.pdf'))row.append(node('p','Превью недоступно; можно скачать оригинал.','meta'));
    files.append(row);items.push({row,text:f.name.toLowerCase()});

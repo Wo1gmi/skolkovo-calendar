@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/publish_lms_library.py'
       - 'scripts/lms_library.html'
+      - 'scripts/material_reader.py'
       - 'scripts/course_descriptions.json'
       - 'scripts/material_exclusions.py'
       - '.github/workflows/publish-library.yml'
@@ -20,14 +21,15 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install PDF preview renderer
-        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils libreoffice-writer libreoffice-impress libreoffice-calc fonts-liberation
+      - run: pip install Pillow
       - uses: actions/download-artifact@v4
         id: source-artifact
         continue-on-error: true

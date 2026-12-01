@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
+from material_reader import build_reader
 from material_exclusions import is_excluded, inspect_content, EXCLUDED_RELEASE_ASSETS
 
 
@@ -41,6 +42,7 @@ def main():
     descriptions = json.loads(Path(__file__).with_name('course_descriptions.json').read_text(encoding='utf-8'))
     by_year = {}
     tasks = []
+    reading_tasks = []
     file_count = 0
     excluded_assets = set(EXCLUDED_RELEASE_ASSETS)
     inspection_cache = {}
@@ -103,6 +105,7 @@ def main():
             item = {'name': re.sub(r'^[a-f0-9]{12} - ', '', source.name),
                     'bytes': source.stat().st_size, 'url': base + asset_name,
                     'previews': []}
+            reading_tasks.append((source, digest, item))
             if source.suffix.lower() == '.pdf':
                 tasks.append((source, digest, item))
             course['files'].append(item)
@@ -140,6 +143,21 @@ def main():
         item['previews'] = reference['previews']
         if reference.get('preview_error'):
             item['preview_error'] = True
+    reading_unique = {}
+    for source, digest, item in reading_tasks:
+        reading_unique.setdefault(digest, (source, digest))
+    def prepare_reading(task):
+        source, digest = task
+        return digest, build_reader(source, digest, args.output)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        reading_results = dict(pool.map(prepare_reading, reading_unique.values()))
+    for source, digest, item in reading_tasks:
+        item['reader'] = reading_results[digest]
+    site_bytes = sum(p.stat().st_size for p in args.output.rglob('*') if p.is_file())
+    if site_bytes > 900_000_000:
+        raise RuntimeError('Reading copies exceed the 900 MB site budget')
+    print('Reading copies:', sum(bool(i['reader']) for c in courses for i in c['files']),
+          'Site bytes:', site_bytes, flush=True)
     if not courses or not file_count:
         raise RuntimeError('No material files found')
     (args.output / 'catalog.json').write_text(json.dumps(courses, ensure_ascii=False), encoding='utf-8')
