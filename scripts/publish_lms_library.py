@@ -154,6 +154,13 @@ def main():
     for source, digest, item in reading_tasks:
         item['reader'] = reading_results[digest]
     site_bytes = sum(p.stat().st_size for p in args.output.rglob('*') if p.is_file())
+    if site_bytes > 850_000_000:
+        from PIL import Image
+        for page in (args.output / 'reading').rglob('page-*.jpg'):
+            with Image.open(page) as image:
+                image.thumbnail((1000, 1000))
+                image.save(page, quality=45, optimize=True)
+        site_bytes = sum(p.stat().st_size for p in args.output.rglob('*') if p.is_file())
     if site_bytes > 900_000_000:
         raise RuntimeError('Reading copies exceed the 900 MB site budget')
     print('Reading copies:', sum(bool(i['reader']) for c in courses for i in c['files']),

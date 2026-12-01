@@ -54,7 +54,7 @@ async function openReader(f,row,page=0){
  loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
  returnFocus=document.activeElement;selectedRow?.classList.remove('selected');selectedRow=row;row.classList.add('selected');
  reader.hidden=false;document.body.classList.add('reading');document.getElementById('reader-title').textContent=f.name;
- document.getElementById('reader-download').href=f.url;readerBody.replaceChildren(node('p','Загружаем материал…','muted'));document.getElementById('reader-title').focus();
+ document.getElementById('reader-download').href=f.url;readerBody.replaceChildren(node('p','Загружаем материал…','muted'));document.getElementById('reader-title').focus({preventScroll:true});row.scrollIntoView({block:'nearest'});
  try{
   if(!f.reader)throw new Error('Для этого формата просмотр пока недоступен. Откройте оригинал по ссылке выше.');
   const response=await fetch(f.reader,{signal});if(!response.ok)throw new Error('Не удалось загрузить материал. Попробуйте открыть его ещё раз.');
