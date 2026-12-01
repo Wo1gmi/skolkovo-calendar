@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Библиотека учебных материалов</title>
+<title>База Знаний BBA'24 Skolkovo</title>
 <script>
 try{const theme=localStorage.getItem('lms-theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch{}
 </script>
@@ -22,12 +22,8 @@ body.reading main{width:50%;max-width:none;margin:0;padding:24px clamp(14px,2.5v
 @media(max-width:700px){body.reading main{width:100%}.reader{inset:0}.reader-head{padding:12px}.reader-body{padding:8px}}
 </style>
 <main>
-<div class="muted">Учебная библиотека · 2024–2026</div>
-<h1>Материалы по предметам</h1>
+<h1>База Знаний BBA'24 Skolkovo</h1>
 <div class="theme-picker" role="group" aria-label="Тема страницы"><span>Тема</span><button type="button" data-theme-choice="light" aria-pressed="false">Светлая</button><button type="button" data-theme-choice="dark" aria-pressed="false">Тёмная</button></div>
-<p>Отдельные файлы и превью первых шести страниц PDF. Нажмите на название материала или миниатюру, чтобы читать документ целиком в боковой панели.</p>
-<p id="status" class="muted"></p>
-<p class="muted">Независимый каталог выгруженных материалов; не официальный сайт СКОЛКОВО. В выгрузке есть пропуски, отмеченные у предметов. Отсутствие предмета или файла не означает, что его нет в LMS.</p>
 <nav aria-label="Годы"><a href="#year-2024">2024</a><a href="#year-2025">2025</a><a href="#year-2026">2026</a><a href="CONTENTS.md">Оглавление</a></nav>
 <label for="search">Найти предмет или файл</label>
 <input id="search" type="search" placeholder="Название предмета, автора или материала">
@@ -45,7 +41,6 @@ function setTheme(theme,remember=false){document.documentElement.dataset.theme=t
 setTheme(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 themeButtons.forEach(button=>button.addEventListener('click',()=>setTheme(button.dataset.themeChoice,true)));
 const total=courses.reduce((n,c)=>n+c.files.length,0);
-document.getElementById('status').textContent=courses.length+' предметов · '+total+' файлов · оригиналы в GitHub Releases';
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 const reader=document.getElementById('reader'),readerBody=document.getElementById('reader-body');
 let selectedRow=null,returnFocus=null,loadController=null;
@@ -59,7 +54,7 @@ async function openReader(f,row,page=0){
   if(!f.reader)throw new Error('Для этого формата просмотр пока недоступен. Откройте оригинал по ссылке выше.');
   const response=await fetch(f.reader,{signal});if(!response.ok)throw new Error('Не удалось загрузить материал. Попробуйте открыть его ещё раз.');
   const doc=await response.json();if(signal.aborted)return;readerBody.replaceChildren();readerBody.scrollTop=0;
-  if(doc.pdf){const frame=node('iframe');frame.title=f.name;frame.src=doc.pdf+'#page='+(page+1)+'&view=FitH&zoom=page-width';readerBody.append(frame);}
+  if(doc.pdf){const frame=node('iframe');frame.title=f.name;frame.src='pdf-viewer.html?file='+encodeURIComponent(doc.pdf)+'&page='+(page+1);readerBody.append(frame);}
   else if(doc.pages){doc.pages.forEach((src,i)=>{const image=node('img');image.src=src;image.alt=f.name+' · страница '+(i+1);image.loading='lazy';image.decoding='async';if(doc.sizes?.[i]){image.width=doc.sizes[i][0];image.height=doc.sizes[i][1]}readerBody.append(image)});if(page)readerBody.children[page]?.scrollIntoView({block:'start'});}
   else readerBody.append(node('pre',doc.text));
  }catch(error){if(error.name!=='AbortError')readerBody.replaceChildren(node('p',error.message,'warning'))}

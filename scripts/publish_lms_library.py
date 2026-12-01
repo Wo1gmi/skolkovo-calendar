@@ -38,6 +38,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     previews = args.output / 'previews'
     previews.mkdir(exist_ok=True)
+    shutil.copyfile(Path(__file__).with_name('pdf-viewer.html'), args.output / 'pdf-viewer.html')
+    shutil.copytree(Path(__file__).with_name('vendor'), args.output / 'vendor', dirs_exist_ok=True)
     courses = []
     descriptions = json.loads(Path(__file__).with_name('course_descriptions.json').read_text(encoding='utf-8'))
     by_year = {}

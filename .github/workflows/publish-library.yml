@@ -6,6 +6,8 @@ on:
       - 'scripts/publish_lms_library.py'
       - 'scripts/lms_library.html'
       - 'scripts/material_reader.py'
+      - 'scripts/pdf-viewer.html'
+      - 'scripts/vendor/**'
       - 'scripts/course_descriptions.json'
       - 'scripts/material_exclusions.py'
       - '.github/workflows/publish-library.yml'
