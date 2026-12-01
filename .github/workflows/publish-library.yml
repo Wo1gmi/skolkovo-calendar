@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install PDF preview renderer
-        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils libreoffice-writer libreoffice-impress libreoffice-calc fonts-liberation
+        run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils ghostscript libreoffice-writer libreoffice-impress libreoffice-calc fonts-liberation
       - run: pip install Pillow
       - uses: actions/download-artifact@v4
         id: source-artifact

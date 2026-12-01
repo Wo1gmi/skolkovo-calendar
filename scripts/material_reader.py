@@ -6,7 +6,6 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
-from PIL import Image
 
 
 def build_reader(source, digest, output):
@@ -50,16 +49,21 @@ def build_reader(source, digest, output):
                     return manifest.relative_to(output).as_posix()
                 else:
                     raise RuntimeError('Unsupported reading format: ' + suffix)
-            subprocess.run(['pdftoppm', '-scale-to', '1200', '-jpeg', '-jpegopt', 'quality=62',
-                            str(document), str(root / 'page')], check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=600)
-            pages = sorted(root.glob('page-*.jpg'))
-            if not pages: raise RuntimeError('No rendered pages')
-            sizes = []
-            for page in pages:
-                with Image.open(page) as image: sizes.append(image.size)
-            manifest.write_text(json.dumps({'pages': [p.relative_to(output).as_posix() for p in pages],
-                                            'sizes': sizes}), encoding='utf-8')
+            target = root / 'document.pdf'
+            shutil.copyfile(document, target)
+            if document.stat().st_size > 2_000_000:
+                optimized = temporary / 'optimized.pdf'
+                try:
+                    subprocess.run(['gs', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6',
+                                    '-dPDFSETTINGS=/ebook', '-dNOPAUSE', '-dBATCH', '-dQUIET',
+                                    '-dDetectDuplicateImages=true', '-dColorImageResolution=110',
+                                    '-dGrayImageResolution=110', '-sOutputFile=' + str(optimized),
+                                    str(document)], check=True, capture_output=True, timeout=180)
+                    if optimized.stat().st_size < target.stat().st_size:
+                        shutil.copyfile(optimized, target)
+                except (subprocess.SubprocessError, OSError):
+                    pass
+            manifest.write_text(json.dumps({'pdf': target.relative_to(output).as_posix()}), encoding='utf-8')
         return manifest.relative_to(output).as_posix()
     except Exception as error:
         shutil.rmtree(root, ignore_errors=True)
